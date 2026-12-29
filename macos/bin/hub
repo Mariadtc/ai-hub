@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+HUB_ROOT="$(/usr/bin/python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve().parents[1])' "$0")"
+case "${1:-}" in
+  model) shift; exec /usr/bin/python3 "$HUB_ROOT/bin/model_menu.py" menu "$@" ;;
+  team) shift; exec /usr/bin/python3 "$HUB_ROOT/bin/team.py" "$@" ;;
+  --help|-h)
+    printf 'AI Hub   /   Terminal workspace\n\nRecent projects: hub\nModels: hub model [gpt | gemini | claude]\nTeam memory and tasks: hub team --help\nGoogle / Gemini: hub login\nManual browser: hub login --no-browser\nCheck installation: hub --check\n'
+    exit 0
+    ;;
+  login)
+    if [[ "${2:-}" == "--no-browser" ]]; then
+      exec /usr/bin/python3 "$HUB_ROOT/bin/terminal_hub.py" login --no-browser
+    fi
+    if [[ $# -gt 1 ]]; then
+      echo 'Use hub login or hub login --no-browser' >&2
+      exit 2
+    fi
+    exec /usr/bin/python3 "$HUB_ROOT/bin/terminal_hub.py" login
+    ;;
+  --check)
+    test -x "$HUB_ROOT/Uruchom-AI-Hub.command"
+    test -f "$HUB_ROOT/bin/terminal_hub.py"
+    test -x /opt/homebrew/bin/tmux
+    test -x /usr/bin/python3
+    printf 'hub: installation ready\n'
+    exit 0
+    ;;
+  '') ;;
+  *) printf 'Unknown argument. Try: hub --help\n' >&2; exit 2 ;;
+esac
+exec "$HUB_ROOT/Uruchom-AI-Hub.command"

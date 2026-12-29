@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+export PATH="$HOME/.local/bin:$PATH" LANG=C.UTF-8
+case "${1:-}" in
+  --check) exec /usr/bin/python3 "$ROOT/bin/check.py" ;;
+  model) shift; exec /usr/bin/python3 "$ROOT/bin/model_menu.py" menu "$@" ;;
+  team) shift; exec /usr/bin/python3 "$ROOT/bin/team.py" "$@" ;;
+  login) shift; exec /usr/bin/python3 "$ROOT/bin/terminal_hub.py" login "$@" ;;
+  -h|--help) echo 'hub | hub --check | hub login --no-browser | hub model | hub team --help'; exit 0 ;;
+  '') /usr/bin/python3 "$ROOT/bin/check.py" --quiet
+      exec /usr/bin/python3 "$ROOT/bin/terminal_hub.py" launch ;;
+  *) echo "Unknown command. Use hub --help." >&2; exit 2 ;;
+esac

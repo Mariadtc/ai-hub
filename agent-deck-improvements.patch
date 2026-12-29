@@ -1,0 +1,121 @@
+diff --git a/documentation/HARNESS_IDENTITY.md b/documentation/HARNESS_IDENTITY.md
+index 53b067b..0cfaedb 100644
+--- a/documentation/HARNESS_IDENTITY.md
++++ b/documentation/HARNESS_IDENTITY.md
+@@ -97,6 +97,7 @@ Nothing is ever written into the project directory: no `AGENTS.md`,
+ | `pi` | `--append-system-prompt <file>` | yes, incl. `session fork` | |
+ | `omp` | `--append-system-prompt <file>` (Oh My Pi, same shape as `pi`; see `docs/cli-reference.md` in the [oh-my-pi repo](https://github.com/can1357/oh-my-pi)) | yes, incl. `session fork` | |
+ | `gemini` | `--include-directories <dir>` with `GEMINI.md` inside, loaded as project memory next to the project's own | yes, incl. `--resume` | see folder trust below |
++| `antigravity` | `AGENTDECK_IDENTITY_FILE` in the environment only | yes | no automatic model injection of the identity or `--instructions-file` content; use the workspace's native `AGENTS.md` or `GEMINI.md` for persistent instructions, or explicitly ask the agent to read the exported file |
+ | `opencode` | `OPENCODE_CONFIG_CONTENT={"instructions":["<file>"]}`: opencode merges this config layer into yours and unions every layer's `instructions`, so your own `opencode.json` instructions stay | yes | an `OPENCODE_CONFIG_CONTENT` you already export is left alone (it holds one JSON value) and the session gets the env var only; with an opencode 2 shared service that was started elsewhere, that service's config applies |
+ | `copilot` | `COPILOT_CUSTOM_INSTRUCTIONS_DIRS` gains `<session dir>/copilot`, which holds the block as `AGENTS.md`; appended with a comma to any value you set | yes | |
+ | custom `--cmd`, cursor, crush, hermes, deepseek | `AGENTDECK_IDENTITY_FILE` in the environment | yes | no prompt injection; the command decides whether to read the file. hermes' only knob (`HERMES_EPHEMERAL_SYSTEM_PROMPT`) replaces your `agent.system_prompt`, cursor-agent only takes a local plugin dir (`--plugin-dir`) that team policy can block, and crush has no additive option, so none is used |
+diff --git a/internal/tmux/antigravity_auth_startup_test.go b/internal/tmux/antigravity_auth_startup_test.go
+new file mode 100644
+index 0000000..b5b9058
+--- /dev/null
++++ b/internal/tmux/antigravity_auth_startup_test.go
+@@ -0,0 +1,36 @@
++package tmux
++
++import (
++	"testing"
++	"time"
++)
++
++// First-run authentication is a healthy interactive pane, even when the
++// owner takes longer than the startup deadline to finish signing in.
++func TestAntigravityAuthOverdueSurvives(t *testing.T) {
++	skipIfNoTmuxBinary(t)
++	for _, tc := range []struct{ name, pane, marker string }{
++		{"login", "Select login method:\n\n > 1. Continue with Google\n   2. Use enterprise SSO\n", "Use enterprise SSO"},
++		{"code", "If you aren't automatically redirected, paste the authorization code below:\n\nauthorization code...\n", "authorization code..."},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			s := startPaneWithContent(t, "antigravity-auth-"+tc.name, tc.pane, "agy", tc.marker)
++			oldPID, _ := s.getPaneProcessTree()
++			s.mu.Lock()
++			s.startupAt = time.Now().Add(-startupStateWindow - time.Second)
++			s.lastStableStatus = "starting"
++			s.mu.Unlock()
++			status, err := s.GetStatus()
++			if err != nil || status != "waiting" {
++				t.Fatalf("authentication status = %q, err=%v; want waiting", status, err)
++			}
++			newPID, _ := s.getPaneProcessTree()
++			if oldPID == 0 || newPID != oldPID {
++				t.Fatalf("authentication pane replaced: pid %d -> %d", oldPID, newPID)
++			}
++			if AntigravityComposerAtBottom(tc.pane) {
++				t.Fatal("authentication screen must not accept task messages")
++			}
++		})
++	}
++}
+diff --git a/internal/tmux/detector.go b/internal/tmux/detector.go
+index 1deccaf..f10d561 100644
+--- a/internal/tmux/detector.go
++++ b/internal/tmux/detector.go
+@@ -104,10 +104,14 @@ func (d *PromptDetector) HasPrompt(content string) bool {
+ // footer at the end of the pane: inline mode can leave old frames in view.
+ // A bare '>' also appears in transcripts and onboarding menus.
+ const (
+-	antigravityComposerTop   = `(?m)^[ \t]*─{5,}[ \t]*\n`
+-	antigravityComposerBody  = `[ \t]*>[^\n]*(?:\n[ \t]*(?:[^─ \t\n][^\n]*)?)*\n`
+-	antigravityComposerBot   = `[ \t]*─{5,}[ \t]*\n`
+-	antigravityComposerFrame = antigravityComposerTop + antigravityComposerBody + antigravityComposerBot + `[^\n]*`
++	// Authentication screens are waiting for the owner, never task composers.
++	// Current agy separates its heading and Google option with a blank line.
++	antigravityLoginPrompt    = `(?m)^[ \t]*Select login method:[ \t]*\n(?:[ \t]*\n)*[ \t>]*1\.[ \t]+(?:Google OAuth|Continue with Google)\b`
++	antigravityAuthCodePrompt = `(?m)^[ \t]*If you aren't automatically redirected, paste the authorization code below:[ \t]*$`
++	antigravityComposerTop    = `(?m)^[ \t]*─{5,}[ \t]*\n`
++	antigravityComposerBody   = `[ \t]*>[^\n]*(?:\n[ \t]*(?:[^─ \t\n][^\n]*)?)*\n`
++	antigravityComposerBot    = `[ \t]*─{5,}[ \t]*\n`
++	antigravityComposerFrame  = antigravityComposerTop + antigravityComposerBody + antigravityComposerBot + `[^\n]*`
+ 	// Allow a toast or extra status rows, but not enough lines for a newer
+ 	// composer to have replaced the matched one.
+ 	antigravityFooterEnd = `[^\n]*(?:\n[^\n]*){0,3}(?:\n[ \t]*)*\z`
+@@ -136,7 +140,7 @@ var (
+ 	antigravityBusy   = regexp.MustCompile(antigravityBusyFooter)
+ 	antigravityQueued = regexp.MustCompile(antigravityQueuedBusy)
+ 	// antigravityMenuRow matches a sign-in, workspace-trust or first-run row.
+-	antigravityMenuRow = regexp.MustCompile(`(?i)(?:Trust this folder\?|Do you trust the contents of this project\?|Select login method:|\d+\. Google OAuth\b|(?:Choose|Select) (?:your |a )?(?:colou?r scheme|rendering mode)|Rendering mode\b)`)
++	antigravityMenuRow = regexp.MustCompile(`(?i)(?:Trust this folder\?|Do you trust the contents of this project\?|Select login method:|\d+\. (?:Google OAuth|Continue with Google)\b|paste the authorization code below:|authorization code(?:\.{3}|…)|(?:Choose|Select) (?:your |a )?(?:colou?r scheme|rendering mode)|Rendering mode\b)`)
+ )
+ 
+ // antigravityMenuAfterFooter rejects a matched ready footer when a menu row
+diff --git a/internal/tmux/patterns.go b/internal/tmux/patterns.go
+index 565d52d..6198429 100644
+--- a/internal/tmux/patterns.go
++++ b/internal/tmux/patterns.go
+@@ -76,7 +76,8 @@ func DefaultRawPatterns(toolName string) *RawPatterns {
+ 				"re:" + antigravityReadyFooter,
+ 				// The session is waiting for a person, not ready for a
+ 				// message. HasPrompt deliberately recognizes only the composer.
+-				`re:(?m)^[ \t]*Select login method:[ \t]*\n[ \t>]*1\. Google OAuth\b`,
++				"re:" + antigravityLoginPrompt,
++				"re:" + antigravityAuthCodePrompt,
+ 				`re:(?m)^[ \t]*(?:Trust this folder\?|Do you trust the contents of this project\?)[ \t]*$`,
+ 				`re:(?im)^[ \t]*(?:(?:choose|select) (?:your |a )?(?:colou?r scheme|rendering mode)|rendering mode)[:?]?[ \t]*$`,
+ 			},
+diff --git a/internal/tmux/tmux_test.go b/internal/tmux/tmux_test.go
+index 67946c2..08b681d 100644
+--- a/internal/tmux/tmux_test.go
++++ b/internal/tmux/tmux_test.go
+@@ -766,6 +766,8 @@ func TestAntigravityPaneStatus(t *testing.T) {
+ 		{"old ready footer", frame + "? for shortcuts\n" + frame + "(Esc to cancel)", true, false},
+ 		{"multiline draft", "  ────────────\n  > first line\n\n    third line\n  ────────────\nGemini Flash · ? for shortcuts\nToast below the footer", false, true},
+ 		{"login menu", " Select login method:\n> 1. Google OAuth\n  2. Use a Google Cloud project", false, true},
++		{"current login menu", " Select login method:\n\n > 1. Continue with Google\n   2. Use enterprise SSO\n", false, true},
++		{"authorization code", " Your browser should open automatically. If not:\nhttps://accounts.google.com/example\n\n If you aren't automatically redirected, paste the authorization code below:\n\n authorization code...\n", false, true},
+ 		{"trust menu", "Trust this folder?\nDo you trust the contents of this project?\n> Yes\n  No", false, true},
+ 		{"appearance menu", "Select a color scheme\n> Dark\n  Light", false, true},
+ 		{"rendering menu", "Select a rendering mode\n> Default\n  Alternate", false, true},
+@@ -795,6 +797,7 @@ func TestAntigravityReadyRejectsMenuUnderStaleComposer(t *testing.T) {
+ 	}{
+ 		{"trust menu below a stale composer", frame + "Trust this folder?\n> Yes\n  No\n", false},
+ 		{"login menu below a stale composer", frame + "Select login method:\n> 1. Google OAuth\n  2. Use a Google Cloud project\n", false},
++		{"authorization code below a stale composer", frame + "If you aren't automatically redirected, paste the authorization code below:\n\nauthorization code...\n", false},
+ 		{"appearance menu below a stale composer", frame + "Select a color scheme\n> Dark\n  Light\n", false},
+ 		{"rendering menu below a stale composer", frame + "Select a rendering mode\n> Default\n  Alternate\n", false},
+ 		{"toast below the footer stays ready", frame + "Toast: settings saved\n", true},

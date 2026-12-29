@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+HUB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH="/opt/homebrew/bin:$HOME/.local/bin:$HOME/.local/node/bin:/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS:$PATH"
+export XDG_CONFIG_HOME="$HUB_DIR/.runtime/config"
+export XDG_DATA_HOME="$HUB_DIR/.runtime/data"
+export XDG_CACHE_HOME="$HUB_DIR/.runtime/cache"
+export XDG_STATE_HOME="$HUB_DIR/.runtime/state"
+export AGENTDECK_SKIP_UPDATE_CHECK=1
+DECK_BIN="$HUB_DIR/bin/agent-deck-local"
+if [[ "${AI_HUB_USE_HOMEBREW:-0}" == "1" || ! -x "$DECK_BIN" ]]; then
+  DECK_BIN=/opt/homebrew/bin/agent-deck
+fi
+if [[ "${1:-}" == profile ]]; then
+  exec "$DECK_BIN" "$@"
+fi
+exec "$DECK_BIN" -p ai-hub "$@"

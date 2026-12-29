@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export XDG_CONFIG_HOME="$ROOT/.runtime/config" XDG_DATA_HOME="$ROOT/.runtime/data"
+export XDG_CACHE_HOME="$ROOT/.runtime/cache" XDG_STATE_HOME="$ROOT/.runtime/state"
+export AGENTDECK_SKIP_UPDATE_CHECK=1
+if [[ "${1:-}" == profile ]]; then
+    exec "$ROOT/bin/agent-deck-local" "$@"
+fi
+exec "$ROOT/bin/agent-deck-local" -p ai-hub "$@"
