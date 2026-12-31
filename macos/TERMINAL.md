@@ -1,4 +1,4 @@
-# AI Hub in Ghostty
+# AI Hub in the macOS Terminal
 
 Run `hub` in a regular shell. Enter a recent project number or press Enter for the most recent one. Choose **N** to open a folder by path or create one. A dot means the current directory. Each project gets its own three Agent Deck sessions and team database. The old project is named **workspace**.
 

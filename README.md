@@ -4,7 +4,7 @@ AI Hub brings Codex, Gemini and Claude into one terminal workspace. Pick a proje
 
 ## Why we built it
 
-We wanted to switch between coding assistants without pasting the same project history into every chat. [Agent Deck](https://github.com/asheshgoplani/agent-deck) by Ashesh Goplani inspired the session workflow and powers the live sessions. [Ghostty](https://ghostty.org/) inspired the terminal-first layout. [tmux](https://github.com/tmux/tmux) keeps the agent sessions available when you switch views.
+We wanted to switch between coding assistants without pasting the same project history into every chat. [Agent Deck](https://github.com/asheshgoplani/agent-deck) by Ashesh Goplani inspired the session workflow and powers the live sessions. [tmux](https://github.com/tmux/tmux) keeps the agent sessions available when you switch views.
 
 AI Hub adds a shared planning conversation, a per-project task queue, concise handoff notes, peer review and a collapsible sidebar. The sidebar takes about a fifth of the terminal and shows progress, pending decisions and available usage data.
 
@@ -35,7 +35,7 @@ Clone the entire repository. Both installers use Git and Go 1.26.12 or later to 
 
 ### macOS
 
-This version targets Apple Silicon, Homebrew tmux at `/opt/homebrew/bin/tmux`, the system Python 3 and the Codex CLI bundled with the ChatGPT desktop app. Install `agy` and optionally `claude` in `~/.local/bin`. Keep the checkout in place and include `~/.local/bin` in PATH.
+You can run AI Hub in the built-in macOS Terminal. This version targets Apple Silicon, Homebrew tmux at `/opt/homebrew/bin/tmux`, the system Python 3 and the Codex CLI bundled with the ChatGPT desktop app. Install `agy` and optionally `claude` in `~/.local/bin`. Keep the checkout in place and include `~/.local/bin` in PATH.
 
 ```sh
 bash macos/install.sh
