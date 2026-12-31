@@ -45,10 +45,10 @@ class MetricsTests(unittest.TestCase):
             self.assertNotIn('\x1b', value)
             self.assertNotIn('\u202e', value)
 
-    def test_shell_arguments_survive_zsh_equals_and_quotes(self):
+    def test_shell_arguments_survive_bash_equals_and_quotes(self):
         arguments = ['=agentdeck_session', "a'b", '$(must-not-run)', 'a b']
         command = hub.shell_command('/usr/bin/printf', '%s\\n', *arguments)
-        result = subprocess.run(['/bin/zsh', '-f', '-c', command], capture_output=True, text=True, check=True)
+        result = subprocess.run(['/bin/bash', '--noprofile', '--norc', '-c', command], capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout.splitlines(), arguments)
 
     def test_native_session_tokens_are_not_labelled_as_daily(self):

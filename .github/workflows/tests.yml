@@ -1,0 +1,39 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.port }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            port: macos
+          - os: ubuntu-latest
+            port: windows
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check shell syntax
+        run: |
+          for f in build-deck.sh ${{ matrix.port }}/install.sh ${{ matrix.port }}/bin/{deck,hub,providers/*}; do
+            bash -n "$f"
+          done
+      - name: Run unit tests
+        working-directory: ${{ matrix.port }}
+        run: python3 -B -m unittest discover -s tests -v
+      - name: Verify the offline walkthrough
+        run: |
+          python3 -B demo.py --auto > "$RUNNER_TEMP/demo.txt"
+          grep -F '5/5 done' "$RUNNER_TEMP/demo.txt"

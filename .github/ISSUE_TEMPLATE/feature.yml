@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a change to the terminal or team workflow
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Use a fictional project and omit private details.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: How would the improved workflow look?
+      description: A short sequence of keystrokes or commands is helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: boundaries
+    attributes:
+      label: When should the Hub stop and ask for confirmation?
